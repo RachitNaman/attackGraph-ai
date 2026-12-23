@@ -2,6 +2,8 @@
 
 A cybersecurity project for exploring attack paths through a network graph and generating context-based explanations and remediation ideas.
 
+**Live demo:** https://attack-graph-ai.vercel.app
+
 **Stack:** Python · FastAPI · Neo4j · Qdrant · LangChain · LangGraph · Gemini · Next.js · React Flow
 
 ## What is implemented
@@ -12,11 +14,15 @@ A cybersecurity project for exploring attack paths through a network graph and g
 - A LangGraph workflow for query understanding, graph traversal, context enrichment, path scoring and explanation generation
 - A Next.js dashboard with an interactive sample graph and an analysis request flow
 
-## Demo and scope
+## Live demo
 
-The dashboard uses a seeded sample graph. The analysis flow calls a separately configured backend. A loaded dashboard alone does not confirm that the backend or AI service is available.
+**https://attack-graph-ai.vercel.app** opens the dashboard with a seeded sample network graph.
 
-This repository is an application project, not a validated security assessment tool. Sample data and generated explanations should not be treated as findings about a real network.
+The demo is self-contained: the "Analyze" flow enumerates attack paths through the seeded graph in the browser, scores them from the CVSS values on the paths it finds, and derives remediation from the CVEs sitting on those paths. It needs no backend, no database and no API key, so it cannot go stale behind a sleeping free tier.
+
+It is not the full pipeline. The deployed demo does not call the FastAPI/Neo4j/Qdrant/Gemini service in `backend/`; that service has to be running for the AI-generated narratives. To point the frontend at it, deploy the backend and build the frontend with `NEXT_PUBLIC_USE_LIVE_API=true` and `NEXT_PUBLIC_API_URL=https://your-backend.example`.
+
+The sample graph is seeded data, not a scan of a real network, and nothing the demo prints is a finding about a real network.
 
 ## Repository layout
 
@@ -106,6 +112,7 @@ The full route schemas are available in the local Swagger UI.
 ## Current limitations and next steps
 
 - The dashboard's displayed graph is seeded, rather than evidence of a live graph query.
+- In demo mode the path enumeration, scoring and remediation run in the browser over that seeded graph (`frontend/src/lib/sampleAnalysis.js`); the LLM explanation layer is not part of the demo deployment.
 - No test suite, CI workflow or Docker/Compose configuration was present in the reviewed public tree.
 - Performance claims need a reproducible benchmark, dataset description and recorded results before being presented as verified measurements.
 - Deployment security, authentication coverage and CORS policy need a separate review before real-world use.
