@@ -18,6 +18,8 @@ A cybersecurity project for exploring attack paths through a network graph and g
 
 **https://attack-graph-ai.vercel.app** opens the dashboard with a seeded sample network graph.
 
+![AttackGraph dashboard: the sample attack graph on the left, the analysis panel on the right](docs/demo.png)
+
 The demo is self-contained: the "Analyze" flow enumerates attack paths through the seeded graph in the browser, scores them from the CVSS values on the paths it finds, and derives remediation from the CVEs sitting on those paths. It needs no backend, no database and no API key, so it cannot go stale behind a sleeping free tier.
 
 It is not the full pipeline. The deployed demo does not call the FastAPI/Neo4j/Qdrant/Gemini service in `backend/`; that service has to be running for the AI-generated narratives. To point the frontend at it, deploy the backend and build the frontend with `NEXT_PUBLIC_USE_LIVE_API=true` and `NEXT_PUBLIC_API_URL=https://your-backend.example`.
