@@ -1291,6 +1291,10 @@ export default function AttackGraphDashboard() {
           .ag-stat__value{font-size:23px}
           .ag-brand__name{font-size:13.5px}
           .ag-chip{font-size:10px;padding:4px 9px}
+          .ag-node{min-width:148px;max-width:184px;padding:8px 10px 9px}
+          .ag-node__title{font-size:11.5px}
+          .ag-node__sub{font-size:10px}
+          .ag-node__meta{font-size:9px}
           .ag-legend__sep{display:none}
           .ag-legend{gap:8px 12px}
           .ag-row{grid-template-columns:26px minmax(0,1fr) 76px;gap:9px}
