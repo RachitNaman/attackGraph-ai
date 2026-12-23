@@ -40,7 +40,40 @@ Both backend and frontend source are tracked in this repository. The frontend is
 
 ## Local setup
 
-These steps describe the current source configuration. The full stack has not been smoke-tested as part of this documentation update.
+These steps describe the current source configuration. The Compose stack below is the quickest way to run all of it.
+
+### Run the whole stack with Docker Compose
+
+`docker-compose.yml` runs the dashboard, the API, Neo4j and Qdrant together.
+
+```sh
+cp .env.example .env      # set NEO4J_PASSWORD, SECRET_KEY and GEMINI_API_KEY
+docker compose up --build
+```
+
+| Service | Image | Ports | Purpose |
+|---|---|---|---|
+| `frontend` | built from `frontend/` | 3000 | Next.js dashboard |
+| `backend` | built from `backend/` | 8000 | FastAPI app; starts only after Neo4j and Qdrant report healthy |
+| `neo4j` | `neo4j:5.24-community` | 7474, 7687 | Graph database: hosts, services, vulnerabilities and the relationships between them |
+| `qdrant` | `qdrant/qdrant:v1.11.3` | 6333, 6334 | Vector store for CVE, asset and threat-intel embeddings |
+
+- Dashboard at `http://localhost:3000`, API docs at `http://localhost:8000/docs`.
+- `GET /api/v1/health` reports each database separately. The backend container's health check calls it and fails while either database is unreachable.
+- Graph data and vectors live in the named volumes `neo4j_data` and `qdrant_data`. `docker compose down` keeps them; `docker compose down -v` deletes them.
+- Neo4j reads `NEO4J_PASSWORD` only when its volume is first created. Change the password later and you need `docker compose down -v`.
+- `NEXT_PUBLIC_API_URL` is compiled into the browser bundle, so it is a build argument rather than a runtime variable. It defaults to `http://localhost:8000`; change it in `.env` and rebuild with `docker compose up --build frontend`.
+- The containers do not seed data. After the stack is up, run the seed scripts inside the backend container:
+
+```sh
+docker compose exec backend python scripts/seed_graph.py
+docker compose exec backend python scripts/seed_qdrant.py
+```
+
+- Without a `GEMINI_API_KEY` the API still starts and the graph routes work; the analysis and retrieval routes return an error until a key is set.
+- This stack is development configuration: it publishes the database ports and runs one Neo4j user without TLS. Do not expose it to the internet as it stands.
+- The Compose file has been checked as configuration but not smoke-tested end to end against a running Docker daemon. If a service fails to start, `docker compose logs <service>` shows why.
+
 
 ### Prerequisites
 
@@ -115,7 +148,7 @@ The full route schemas are available in the local Swagger UI.
 
 - The dashboard's displayed graph is seeded, rather than evidence of a live graph query.
 - In demo mode the path enumeration, scoring and remediation run in the browser over that seeded graph (`frontend/src/lib/sampleAnalysis.js`); the LLM explanation layer is not part of the demo deployment.
-- No test suite, CI workflow or Docker/Compose configuration was present in the reviewed public tree.
+- No test suite or CI workflow. The Compose stack is development configuration: it publishes the database ports and runs a single Neo4j user without TLS.
 - Performance claims need a reproducible benchmark, dataset description and recorded results before being presented as verified measurements.
 - Deployment security, authentication coverage and CORS policy need a separate review before real-world use.
 

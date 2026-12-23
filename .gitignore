@@ -1,0 +1,6 @@
+# Local environment for docker compose (see .env.example)
+.env
+.env.local
+
+# OS noise
+.DS_Store

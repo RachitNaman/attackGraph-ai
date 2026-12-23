@@ -1,0 +1,128 @@
+# AttackGraph AI - full development stack.
+#
+#   cp .env.example .env      # set NEO4J_PASSWORD, SECRET_KEY, GEMINI_API_KEY
+#   docker compose up --build
+#
+# Services: Next.js dashboard (3000), FastAPI (8000), Neo4j (7474/7687),
+# Qdrant (6333/6334). Neo4j and Qdrant keep their data in named volumes.
+
+name: attackgraph
+
+services:
+  neo4j:
+    image: neo4j:5.24-community
+    restart: unless-stopped
+    environment:
+      # Neo4j only reads NEO4J_AUTH on first start, when the data volume is empty.
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-attackgraph-dev}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-attackgraph-dev}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1g
+      NEO4J_server_memory_pagecache_size: 512m
+    ports:
+      - "${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BOLT_PORT:-7687}:7687"
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      # Ready when Bolt answers an authenticated query.
+      test: ["CMD-SHELL", "cypher-shell -a bolt://localhost:7687 -u neo4j -p \"$$NEO4J_PASSWORD\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 40s
+
+  qdrant:
+    image: qdrant/qdrant:v1.11.3
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_HTTP_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      # The image has no HTTP client; open a TCP connection to the REST port.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_NAME: AttackGraph AI
+      APP_ENV: development
+      APP_DEBUG: "false"
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8000"
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-change-me-32-chars}
+      # Container names replace localhost inside the Compose network.
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-attackgraph-dev}
+      NEO4J_DATABASE: neo4j
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6333"
+      QDRANT_GRPC_PORT: "6334"
+      QDRANT_API_KEY: ""
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-models/gemini-embedding-001}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-3072}
+      FRONTEND_URL: http://localhost:${FRONTEND_PORT:-3000}
+      LANGCHAIN_TRACING_V2: "false"
+      LOG_LEVEL: INFO
+      LOG_FORMAT: text
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      # /api/v1/health reports both databases; degraded counts as not healthy.
+      test:
+        - CMD
+        - python
+        - "-c"
+        - "import json,sys,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)); sys.exit(0 if r.get('status')=='healthy' else 1)"
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Compiled into the browser bundle at build time, so this is a build
+        # argument rather than a runtime variable. Rebuild to change it.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  qdrant_data:
