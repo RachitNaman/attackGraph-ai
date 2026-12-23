@@ -7,6 +7,8 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  EdgeLabelRenderer,
+  getBezierPath,
   useNodesState,
   useEdgesState,
   Handle,
@@ -196,8 +198,7 @@ function UserNode({ data, selected }) {
 }
 
 function AttackEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }) {
-  const midY = (sourceY + targetY) / 2;
-  const d = `M ${sourceX} ${sourceY} C ${sourceX} ${midY} ${targetX} ${midY} ${targetX} ${targetY}`;
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY });
   const label = data?.label || "";
   // An edge is coloured by what the relationship means: exposure and escalation
   // carry the severity ramp, data access carries the data hue, topology stays
@@ -208,25 +209,35 @@ function AttackEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }) 
       : label === "CAN_ACCESS" ? ENTITY.data
       : ENTITY.host;
   const structural = label === "CONNECTS_TO" || label === "RUNS";
-  const stroke = selected ? tone : alpha(tone, structural ? 0.28 : 0.6);
+  const stroke = selected ? tone : alpha(tone, structural ? 0.26 : 0.6);
   const dash = label === "CONNECTS_TO" ? "5 4" : label === "RUNS" ? "2 3" : "0";
   return (
-    <g>
+    <>
       <path
         id={id}
-        d={d}
+        d={path}
         fill="none"
         stroke={stroke}
         strokeWidth={selected ? 2 : label === "ESCALATES_TO" ? 1.7 : 1.15}
         strokeDasharray={dash}
         strokeLinecap="round"
       />
-      {data?.label && (
-        <text className="ag-edge-label" fill={alpha(tone, structural ? 0.5 : 0.85)}>
-          <textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{data.label}</textPath>
-        </text>
+      {label && (
+        <EdgeLabelRenderer>
+          <div
+            className="ag-edge-chip"
+            style={{
+              transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`,
+              color: tone,
+              borderColor: alpha(tone, structural ? 0.3 : 0.45),
+              background: alpha(tone, structural ? 0.1 : 0.16),
+            }}
+          >
+            {label}
+          </div>
+        </EdgeLabelRenderer>
       )}
-    </g>
+    </>
   );
 }
 
@@ -642,7 +653,7 @@ function Hero({ onRun, hostCount, vulnCount, pathCount, topCvss }) {
 
         <p className="ag-hero__eyebrow">
           <span className="ag-hero__pulse" aria-hidden="true" />
-          attack-path analysis · Neo4j graph · plain-English questions
+          attack-path analysis · sample network graph · plain-English questions
         </p>
 
         <h1 className="ag-hero__title">
@@ -1052,7 +1063,11 @@ export default function AttackGraphDashboard() {
           padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.1);
           color:var(--muted);background:rgba(255,255,255,.04);white-space:nowrap;
         }
-        .ag-edge-label{font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.14em}
+        .ag-edge-chip{
+          position:absolute;pointer-events:none;white-space:nowrap;
+          font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.1em;line-height:1.2;
+          padding:2px 5px;border-radius:5px;border:1px solid;
+        }
 
         .ag-composer{padding:14px 16px;border-bottom:1px solid var(--line);flex-shrink:0}
         .ag-input{
@@ -1276,9 +1291,11 @@ export default function AttackGraphDashboard() {
           .ag-stat__value{font-size:23px}
           .ag-brand__name{font-size:13.5px}
           .ag-chip{font-size:10px;padding:4px 9px}
+          .ag-legend__sep{display:none}
+          .ag-legend{gap:8px 12px}
           .ag-row{grid-template-columns:26px minmax(0,1fr) 76px;gap:9px}
           .ag-row__cell{display:none}
-          .ag-canvas{min-height:380px}
+          .ag-canvas{min-height:520px}
           .ag-panel--graph{min-height:440px}
           .ag-example{white-space:normal}
         }
