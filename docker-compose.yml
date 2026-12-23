@@ -15,7 +15,6 @@ services:
     environment:
       # Neo4j only reads NEO4J_AUTH on first start, when the data volume is empty.
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-attackgraph-dev}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-attackgraph-dev}
       NEO4J_server_memory_heap_initial__size: 512m
       NEO4J_server_memory_heap_max__size: 1g
       NEO4J_server_memory_pagecache_size: 512m
@@ -26,8 +25,10 @@ services:
       - neo4j_data:/data
       - neo4j_logs:/logs
     healthcheck:
-      # Ready when Bolt answers an authenticated query.
-      test: ["CMD-SHELL", "cypher-shell -a bolt://localhost:7687 -u neo4j -p \"$$NEO4J_PASSWORD\" 'RETURN 1' || exit 1"]
+      # Ready when Bolt answers an authenticated query. The password is filled in
+      # by Compose; it is not passed as a NEO4J_ env var because the Neo4j image
+      # would try to read every NEO4J_* variable as a config setting.
+      test: ["CMD-SHELL", "cypher-shell -a bolt://localhost:7687 -u neo4j -p '${NEO4J_PASSWORD:-attackgraph-dev}' 'RETURN 1' || exit 1"]
       interval: 10s
       timeout: 10s
       retries: 15
