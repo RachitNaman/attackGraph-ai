@@ -576,6 +576,7 @@ function GraphPanel({ nodes, edges, onNodesChange, onEdgesChange, onRun, loading
           <h2 className="ag-panel__title">Attack graph</h2>
           <p className="ag-panel__hint">{nodes.length} nodes · {edges.length} relationships</p>
         </div>
+        <div className="ag-panel__actions">
         <div className="ag-legend">
           {legend.map((l) => (
             <span className="ag-legend__item" key={l.label}>
@@ -590,6 +591,11 @@ function GraphPanel({ nodes, edges, onNodesChange, onEdgesChange, onRun, loading
             ))}
             <span className="ag-legend__item">severity</span>
           </span>
+        </div>
+        <button className="ag-cta" onClick={onRun} disabled={loading}>
+          <Glyph name="spark" size={12} />
+          {loading ? "Analyzing" : "Analyze"}
+        </button>
         </div>
       </header>
 
@@ -612,10 +618,6 @@ function GraphPanel({ nodes, edges, onNodesChange, onEdgesChange, onRun, loading
           <Controls showInteractive={false} position="bottom-left" />
         </ReactFlow>
 
-        <button className="ag-fab" onClick={onRun} disabled={loading}>
-          <Glyph name="spark" size={14} />
-          {loading ? "Analyzing" : "Analyze with AI"}
-        </button>
       </div>
     </section>
   );
@@ -1012,17 +1014,16 @@ export default function AttackGraphDashboard() {
         .ag-canvas .react-flow__controls button:hover{background:rgba(255,255,255,.06);color:var(--text)}
         .ag-canvas .react-flow__controls button svg{fill:currentColor}
 
-        .ag-fab{
-          position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;
-          display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:999px;
-          border:1px solid rgba(255,255,255,.16);cursor:pointer;font-family:inherit;
-          font-size:12px;font-weight:600;color:#fff;
-          background:var(--brand);
-          box-shadow:0 12px 28px rgba(108,91,247,.34), inset 0 1px 0 rgba(255,255,255,.28);
+        .ag-panel__actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+        .ag-cta{
+          display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;
+          border:1px solid rgba(255,255,255,.14);cursor:pointer;font-family:inherit;
+          font-size:12px;font-weight:600;color:#fff;background:var(--brand);
+          box-shadow:0 6px 16px rgba(108,91,247,.28), inset 0 1px 0 rgba(255,255,255,.24);
           transition:transform .16s ease, box-shadow .16s ease;
         }
-        .ag-fab:hover{transform:translateX(-50%) translateY(-1px);box-shadow:0 16px 34px rgba(108,91,247,.44)}
-        .ag-fab:disabled{opacity:.7;cursor:progress}
+        .ag-cta:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(108,91,247,.38)}
+        .ag-cta:disabled{opacity:.72;cursor:progress}
 
         .ag-node{
           min-width:184px;max-width:226px;padding:10px 12px 11px;border-radius:13px;cursor:pointer;
@@ -1291,6 +1292,7 @@ export default function AttackGraphDashboard() {
           .ag-stat__value{font-size:23px}
           .ag-brand__name{font-size:13.5px}
           .ag-chip{font-size:10px;padding:4px 9px}
+          .ag-panel__actions{width:100%;justify-content:space-between}
           .ag-node{min-width:148px;max-width:184px;padding:8px 10px 9px}
           .ag-node__title{font-size:11.5px}
           .ag-node__sub{font-size:10px}
