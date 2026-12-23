@@ -12,6 +12,8 @@ import { ReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { analyzeSampleGraph } from "@/lib/sampleAnalysis";
+
 // ─── Design Tokens ─────────────────────────────────────────────────────────────
 const T = {
   bg0:    "#0a0b0d",
@@ -244,7 +246,7 @@ function AnalysisPanel({ onAnalyze, result, loading, isMobile }) {
     <div style={{ display:"flex", flexDirection:"column", height:"100%", overflow:"hidden" }}>
       {/* Input */}
       <div style={{ padding:isMobile?"12px":"16px", borderBottom:`1px solid ${T.border}`, flexShrink:0 }}>
-        <div style={{ fontSize:10, color:T.text2, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:600, marginBottom:8 }}>AI ATTACK ANALYSIS</div>
+        <div style={{ fontSize:10, color:T.text2, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:600, marginBottom:8 }}>ATTACK ANALYSIS</div>
         <textarea
           value={query}
           onChange={e => setQuery(e.target.value)}
@@ -288,6 +290,9 @@ function AnalysisPanel({ onAnalyze, result, loading, isMobile }) {
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:6 }}>
               <RiskBadge level={result.risk_level} size="lg" />
               <span style={{ fontSize:10, color:T.text2 }}>{result.duration_ms}ms · {result.total_paths_found} paths</span>
+            </div>
+            <div style={{ fontSize:9, color:T.text3, marginTop:-4 }}>
+              {result.mode === "live-api" ? "Answered by the live API" : "Computed in your browser from the sample graph, no backend call"}
             </div>
 
             <div style={{ background:T.bg3, border:`1px solid ${T.border}`, borderRadius:6, padding:"11px 13px" }}>
@@ -338,7 +343,7 @@ function AnalysisPanel({ onAnalyze, result, loading, isMobile }) {
         {!result && !loading && (
           <div style={{ textAlign:"center", padding:"32px 0" }}>
             <div style={{ fontSize:24, marginBottom:10, opacity:0.25 }}>◈</div>
-            <div style={{ fontSize:12, color:T.text2, lineHeight:1.6 }}>Run a query to see AI-powered attack path analysis</div>
+            <div style={{ fontSize:12, color:T.text2, lineHeight:1.6 }}>Run a query to trace attack paths through the sample graph</div>
           </div>
         )}
       </div>
@@ -374,28 +379,6 @@ function AssetsView() {
 }
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
-const MOCK_RESULT = {
-  session_id:"demo",
-  query:"How can an attacker reach the database?",
-  risk_level:"HIGH",
-  executive_summary:"Attackers can reach the production database by first exploiting CVE-2021-44228 (Log4Shell) on web-server-01 for initial access, pivoting to app-server-01, then using CVE-2021-4034 (PwnKit) to escalate privileges to root before accessing production-db.",
-  path_summaries:[
-    "web-server-01 → app-server-01 → production-db via CVE-2021-4034 (PwnKit)",
-    "web-server-01 → app-server-01 → db-server-01 → production-db",
-  ],
-  recommendations:[
-    "[P1] Patch CVE-2021-4034 on app-server-01 immediately — eliminates privilege escalation (Effort: LOW)",
-    "[P2] Network segmentation between app-server-01 and database tier (Effort: MEDIUM)",
-    "[P3] Upgrade Log4j2 on web-server-01 to 2.17.1+ (Effort: LOW)",
-  ],
-  total_paths_found:2,
-  highest_cvss:10.0,
-  has_public_exploit:true,
-  immediate_action_required:true,
-  duration_ms:27276,
-  error:null,
-};
-
 export default function AttackGraphDashboard() {
   const [activeView, setActiveView]     = useState("graph");
   const [nodes, setNodes, onNodesChange] = useNodesState(SEED_NODES);
@@ -416,15 +399,27 @@ export default function AttackGraphDashboard() {
     setLoading(true);
     if (isMobile) setActiveView("analysis");
     try {
-      const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(`${API}/api/v1/analysis/analyze`, {
-        method:"POST",
-        headers:{ "Content-Type":"application/json" },
-        body:JSON.stringify({ query, max_hops:8 }),
-      });
-      setResult(res.ok ? await res.json() : MOCK_RESULT);
-    } catch {
-      setResult(MOCK_RESULT);
+      // The demo runs the analysis in the browser over the sample graph. Point
+      // it at a running backend with NEXT_PUBLIC_USE_LIVE_API=true plus
+      // NEXT_PUBLIC_API_URL (see the README); otherwise nothing leaves the page.
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+      if (process.env.NEXT_PUBLIC_USE_LIVE_API === "true" && apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}/api/v1/analysis/analyze`, {
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body:JSON.stringify({ query, max_hops:8 }),
+            signal: AbortSignal.timeout(20000),
+          });
+          if (res.ok) {
+            setResult({ ...(await res.json()), mode:"live-api" });
+            return;
+          }
+        } catch {
+          // fall through to the in-browser analysis below
+        }
+      }
+      setResult(analyzeSampleGraph({ nodes: SEED_NODES, edges: SEED_EDGES, query }));
     } finally {
       setLoading(false);
     }
@@ -443,8 +438,8 @@ export default function AttackGraphDashboard() {
           <span style={{ fontSize:10, color:T.text2, fontFamily:"'IBM Plex Mono',monospace" }}>AI</span>
           <div style={{ flex:1 }} />
           <div style={{ display:"flex", alignItems:"center", gap:4 }}>
-            <div style={{ width:5, height:5, borderRadius:"50%", background:"#3db864" }} />
-            <span style={{ fontSize:9, color:T.text2 }}>Live</span>
+            <div style={{ width:5, height:5, borderRadius:"50%", background:T.accent2 }} />
+            <span style={{ fontSize:9, color:T.text2 }}>Demo</span>
           </div>
         </div>
 
@@ -510,12 +505,10 @@ export default function AttackGraphDashboard() {
           <span style={{ fontSize:13, fontWeight:600, color:T.text0 }}>AttackGraph</span>
           <span style={{ fontSize:10, color:T.text2, fontFamily:"'IBM Plex Mono',monospace" }}>AI</span>
           <div style={{ flex:1 }} />
-          {[["Neo4j","#3db864"],["Qdrant","#3db864"],["Gemini","#3db864"]].map(([name,color]) => (
-            <div key={name} style={{ display:"flex", alignItems:"center", gap:5 }}>
-              <div style={{ width:6, height:6, borderRadius:"50%", background:color }} />
-              <span style={{ fontSize:10, color:T.text2 }}>{name}</span>
-            </div>
-          ))}
+          <div style={{ display:"flex", alignItems:"center", gap:5, background:T.bg2, border:`1px solid ${T.border}`, borderRadius:4, padding:"3px 8px" }} title="This deployment runs the attack-path analysis in your browser over the seeded sample graph. The Neo4j, Qdrant and Gemini pipeline lives in the backend/ folder and is not deployed here.">
+            <div style={{ width:5, height:5, borderRadius:"50%", background:T.accent2 }} />
+            <span style={{ fontSize:9, color:T.text1 }}>sample graph · runs in your browser</span>
+          </div>
         </div>
 
         {/* Metrics */}
